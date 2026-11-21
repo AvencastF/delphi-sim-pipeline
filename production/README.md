@@ -27,3 +27,10 @@ stage environments. Each stage is still a separate subprocess and working
 directory. `campaign.py` retains the former stage-container path for historical
 standalone use; frozen executed campaigns keep their own source. Core generator,
 detector and converter physics are unchanged. See the root `docs/NODE_RUNTIME.md`.
+
+`generate.cpp` (Pythia path) also writes `tau-polarimeters.csv`: per decayed tau
+its PDG, decay-channel meMode, lab four-momentum and the lab four-vector of its
+polarimeter, evaluated with Pythia's own tau-decay matrix element without random
+numbers (events unchanged). The converter embeds it in the EDM4hep event frames;
+see delphi-edm4hep `scripts/production/WEIGHTS.md`. Added 2026-11-21; needs a new
+build_root before use.
