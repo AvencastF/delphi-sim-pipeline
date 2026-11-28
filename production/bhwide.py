@@ -55,7 +55,12 @@ def select(raw, destination, count, seed):
 def main():
     count,seed=map(int,sys.argv[1:]);root=P.cwd();raw=root/'bhwide-raw';raw.mkdir()
     if min(count,seed)<1:raise ValueError('Invalid count or seed')
-    subprocess.run(['/bhwide/bhwide',str(4*count),str(seed),str(root/'card.dat')],cwd=raw,check=True)
+    # Trials per requested event: 4 by default (the full Bhabha box keeps most trials); low-efficiency phase space such
+    # as the forward complement (one lepton below 5 deg, catalog Bhabha_fwd_*) sets catalog bhwide_trials_per_event.
+    task=json.loads((root/'task.json').read_text()) if (root/'task.json').is_file() else {}
+    factor=float(task.get('bhwide_trials_per_event',4))
+    if not factor>=1:raise ValueError('Invalid bhwide_trials_per_event')
+    subprocess.run(['/bhwide/bhwide',str(int(math.ceil(factor*count))),str(seed),str(root/'card.dat')],cwd=raw,check=True)
     subprocess.run([sys.executable,'/sim/generators/bhwide/export.py',str(raw)],check=True)
     select(raw,root,count,seed)
 

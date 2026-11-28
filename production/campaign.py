@@ -41,7 +41,7 @@ def prepare(a):
  if a.qos in ('debug','debug_preempt') and a.minutes>30:raise ValueError('Debug walltime <=30 minutes')
  if a.mode=='chain':
   if any(p['year']!=1994 for p in selected) and not (getattr(a,'detector_validation',False) or getattr(a,'year_profile',False)):raise ValueError('Non-1994 chain requires explicit pinned year profile')
-  if any(cat['processes'][n]['generator'] not in ('pythia8','bhwide') for n in names):raise ValueError('Generator detector boundary is not validated')
+  if any(cat['processes'][n]['generator'] not in ('pythia8','bhwide','kkmc') for n in names):raise ValueError('Generator detector boundary is not validated')
  pinned=getattr(a,'detector_validation',False) or getattr(a,'year_profile',False)
  if pinned:
   from detector import profile
@@ -86,6 +86,12 @@ def prepare(a):
   if pinned:task['detector_profile']='pinned-validation' if getattr(a,'detector_validation',False) else 'pinned-production'
   if 'estimated_seconds' in request:task['estimated_seconds']=request['estimated_seconds']
   if a.mode=='chain' and task['simulated_requested']==0:raise ValueError('Simulation target is zero')
+  if proc['generator']=='kkmc':
+   # Optional truth-channel filter (kkmc_afterburner): ordered tau+:tau- pairs and KKMC trials per kept event.
+   keep=proc.get('kkmc_keep_channels','all')
+   if keep!='all' and not float(proc.get('kkmc_trials_per_event',0))>=1:raise ValueError('Filtered KKMC process needs kkmc_trials_per_event >= 1')
+   task['kkmc']={'keep':keep,'trials_per_event':float(proc.get('kkmc_trials_per_event',1))}
+  if proc['generator']=='bhwide' and 'bhwide_trials_per_event' in proc:task['bhwide_trials_per_event']=float(proc['bhwide_trials_per_event'])
   card=(config/'cards'/proc['card']).read_text()
   if proc['generator']=='pythia8':card+=f'\nBeams:eCM = {point["ecm_gev"]:.6f}\nRandom:setSeed = on\nRandom:seed = {seed}\n'
   else:
@@ -199,9 +205,11 @@ def run_task(root,t):
  w=root/'work'/t['id'];w.mkdir(exist_ok=False)
  if NODE_ENVIRONMENTS is not None:(w/'tmp').mkdir()
  write(w/'task.json',t);stages=[]
- card=w/{'pythia8':'card.cmnd','bhwide':'card.dat','whizard':'card.sin'}[t['generator']];card.write_text(t['card'])
+ card=w/{'pythia8':'card.cmnd','bhwide':'card.dat','whizard':'card.sin','kkmc':'card.input'}[t['generator']];card.write_text(t['card'])
  if t['generator']=='bhwide':
   stages.append(stage_run(root,t,'bhwide',[t['generated_requested'],t['seed']]))
+ elif t['generator']=='kkmc':
+  stages.append(stage_run(root,t,'kkmc',[t['generated_requested'],t['seed']]))
  elif t['generator']=='whizard':
   stages.append(stage_run(root,t,'whizard',[]))
   from whizard_summary import export
@@ -232,6 +240,11 @@ def run_task(root,t):
    title=re.sub(r'^NEVMAX\s+\d+',f'NEVMAX {t["simulated_requested"]}',title,flags=re.M)
    title=re.sub(r'^IRUN\s+-?\d+',f'IRUN -{t["run"]}',title,flags=re.M)
    title=re.sub(r'^EBEAM\s+\S+',f'EBEAM {t["point"]["beam_gev"]:.6f}',title,flags=re.M)
+   spot=t['point'].get('beam_spot_cm')
+   if spot:
+    for key in ('XYZP','XYZW'):
+     title,n=re.subn(r'^'+key+r'\s+[^\n]*',key+' '+' '.join('%.4f'%v for v in spot[key.lower()]),title,flags=re.M)
+     if n!=1:raise ValueError('Expected one card: '+key)
    (w/'simulation.title').write_text(title)
    stages.append(stage_run(root,t,'simulate',[t['run'],t['point']['beam_gev'],t['simulated_requested']]))
   stages.append(stage_run(root,t,'convert',[]));audit=read(w/'audit/root-audit.json')

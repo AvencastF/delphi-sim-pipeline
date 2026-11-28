@@ -15,6 +15,13 @@ case "$stage" in
   fi
   python3 /sim/production/bhwide.py "$2" "$3"
   ;;
+ kkmc)
+  # KKMCee + TAUOLA + PHOTOS, then kkmc_afterburner (generators/kkmc); arguments: requested events, seed.
+  if [ "${LONG_STAGE_ENV_READY:-}" != "$stage" ]; then
+    source /cvmfs/sw.hsf.org/key4hep/setup.sh -r 2026-04-08
+  fi
+  python3 /sim/production/kkmc.py "$2" "$3"
+  ;;
  whizard)
   if [ "${LONG_STAGE_ENV_READY:-}" != "$stage" ]; then
     source /cvmfs/sw.hsf.org/key4hep/setup.sh -r 2026-04-08

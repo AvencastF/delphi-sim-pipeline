@@ -72,7 +72,7 @@ def environments(site):
     legacy = capture_environment(legacy_setup, base)
     conversion = capture_environment(modern_setup+'\nunset CXXFLAGS CFLAGS LDFLAGS', legacy)
     conversion['DELPHI_CONVERTER_ENV_READY'] = '1'
-    return {'generate':modern, 'whizard':modern, 'bhwide':modern, 'fadgen':base,
+    return {'generate':modern, 'whizard':modern, 'bhwide':modern, 'kkmc':modern, 'fadgen':base,
             'simulate':legacy, 'convert':conversion}
 
 

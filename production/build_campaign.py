@@ -2,11 +2,11 @@
 """Prepare/build a reusable installation, or verify it without running a container."""
 import argparse, hashlib, json, os, pathlib, shutil, socket, subprocess
 P=pathlib.Path
-BINARIES=['generate','hepmc2fadgen','converter/delphi_sdst_pass']
+BINARIES=['generate','hepmc2fadgen','kkmc_afterburner','converter/delphi_sdst_pass']
 def digest(p):return hashlib.sha256(P(p).read_bytes()).hexdigest()
 def read(p):return json.loads(P(p).read_text())
 def identity(sim,edm,site):
-    files={'sim/'+n:digest(sim/n) for n in ['production/generate.cpp','hepmc2fadgen.cpp','production/build.sh','production/build_campaign.py','production/no-eos.sh']}
+    files={'sim/'+n:digest(sim/n) for n in ['production/generate.cpp','hepmc2fadgen.cpp','generators/kkmc/kkmc_afterburner.cpp','production/build.sh','production/build_campaign.py','production/no-eos.sh']}
     for p in sorted((edm/'delphi_edm4hep').rglob('*')):
         if p.is_file() and not any(x in p.relative_to(edm).parts for x in ['build','__pycache__','.git']):files['edm/'+str(p.relative_to(edm))]=digest(p)
     return {'files':files,'image':site['image'],'key4hep_release':site['key4hep_release']}

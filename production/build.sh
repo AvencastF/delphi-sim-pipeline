@@ -17,9 +17,11 @@ base=['g++','-std=c++17','-O2',f'-I{inc}',f'-L{lib}',f'-Wl,-rpath,{lib}']
 root=pathlib.Path(os.environ['SIM_REPO']);out=pathlib.Path(os.environ['BUILD_DIR'])
 subprocess.run(base+[str(root/'production/generate.cpp'),'-o',str(out/'generate')]+flags+['-lHepMC3'],check=True)
 subprocess.run(base+[str(root/'hepmc2fadgen.cpp'),'-o',str(out/'hepmc2fadgen'),'-lHepMC3'],check=True)
+subprocess.run(base+[str(root/'generators/kkmc/kkmc_afterburner.cpp'),'-o',str(out/'kkmc_afterburner')]+flags+['-lHepMC3'],check=True)
 PY
 cmake -S "$EDM_REPO/delphi_edm4hep" -B "$BUILD_DIR/converter" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD_DIR/converter" -j "${BUILD_CPUS:-4}"
 pythia8-config --version
 whizard --version || true
+KKMCee -h | head -2 || true
 

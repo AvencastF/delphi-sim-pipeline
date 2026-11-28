@@ -112,6 +112,11 @@ def render(root, task, work):
                'IDTOUT': 7, 'ITOUT': 20, 'LOUTAN': 20, 'FLIMOU': '5000.',
                'WDBZEB': 'FALSE', 'LDBZEB': 'TRUE', 'LUNDBZ': 59,
                'LUDECV': 'TRUE'}
+    # Beam spot of the data of this year (catalog point beam_spot_cm), replacing the card defaults (2026-11-28).
+    spot = point.get('beam_spot_cm')
+    if spot:
+        changes['XYZP'] = ' '.join('%.4f' % v for v in spot['xyzp'])
+        changes['XYZW'] = ' '.join('%.4f' % v for v in spot['xyzw'])
     for key, value in changes.items():
         text = replace_card(text, key, value, insert=(key == 'LUDECV'))
     if '{nrun}' in text or '$msimdev' in text or '$mstpdev' in text:

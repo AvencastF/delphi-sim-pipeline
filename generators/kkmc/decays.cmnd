@@ -1,0 +1,9 @@
+! Pythia particle-decay settings for kkmc_afterburner: which final-state hadrons of the KKMCee record are decayed by
+! Pythia before DELSIM. Same stability choices as the production Pythia cards (long_production configs/cards/*.cmnd):
+! K0S and the strange baryons are left to DELSIM; pi+-, K+-, K0L, mu are stable by Pythia's defaults.
+310:mayDecay = off
+3122:mayDecay = off
+3112:mayDecay = off
+3222:mayDecay = off
+3312:mayDecay = off
+3322:mayDecay = off
