@@ -121,8 +121,7 @@ delphi-pythia8-pipeline/
 │
 ├── container/   run_singularity.sh / README.md    LOCAL run path: stock cmssw/el9 + CVMFS, no CERN net/Condor
 └── .github/workflows/
-    ├── docker.yml          builds & publishes the two images (delphi-sim + delphi-kk2f) to GHCR + Docker Hub
-    └── smoke-test.yml      100-event end-to-end smoke test on every push to main / PR
+    └── docker.yml          builds & publishes the two images (delphi-sim + delphi-kk2f) to GHCR + Docker Hub
 ```
 
 The **shared root-level** tools (`hepmc2fadgen.cpp`, `run_delsim_only.sh`) are baked into the
@@ -222,6 +221,7 @@ Every key4hep generator and any external HepMC3 producer funnels through them.
 
 ```bash
 hepmc2fadgen <input.hepmc> [output]      # output default: the literal "fort.26" (in CWD)
+hepmc2fadgen --tau-copies-as-documentation <input.hepmc> [output]   # DELSIM v92e (1992) only
 ```
 
 - **Auto-detects the HepMC3 ASCII variant** via HepMC3's `deduce_reader()` — handles both
@@ -251,6 +251,14 @@ then a trailing `int record_size`. `record_size = 4 + N*60`. The file ends with 
     vertex** — every production made before 2026-09 (pythia8, sherpa, vincia, the flavour-split
     pythia8_bb/cc streams) has zero B/D/τ decay length in SIM for this reason.
   - **Everything else** (HepMC3 beam=4, partons, Z, documentation) → **`K=21`**.
+  - **`--tau-copies-as-documentation`** (1992/v92e only, passed from the detector profile's
+    `fadgen_options`): a τ whose kept daughters include a τ of the same PDG id (an FSR/recoil copy)
+    is written `K=21`, so only the last τ of each chain is `K=11`. v92e has no `LUDECV` and redraws a
+    flight segment for every `K=11` entry, so each copy added a segment (1992 τ decay length 1.50× the
+    generator's) and FSR photons started at a copy's displaced vertex. v92e keeps the `K=21` SH bank as
+    the parent link but lifts no ST bank for it, so the copy's daughters start at the nearest ancestor
+    vertex (the primary one for Z→ττ). Not used for v93d+ (with `LUDECV` the copies have zero length,
+    and the record must stay byte-identical).
   - **Critical caveat:** HepMC3 "decayed" (status 2) must **NOT** be mapped to LUJETS `K=2`. In
     JETSET `K(,1)=2` means "final, last of a colour singlet" (a *tracked* code); mislabeling a
     decayed Z/parton as 2 makes DELSIM reject the whole event (reads 0 input events). HepMC3 status
@@ -496,8 +504,8 @@ run_kk2f_pipeline.sh [num_events=3000] [job_id=$(date)] [output_dir=/work/output
   host-side `kk2f_gen_only.sh`; do not call the baked fixer/entrypoint until a new image is built.
 - Z-pole cross-section sanity targets: ISR ON ~30 nb / OFF ~42 nb.
 - All `condor_kk2f*.sub` use the **deprecated `universe=docker`** model and write to AFS
-  (`/afs/.../output`), not EOS. `condor_kk2f_test.sub` passes a stale `.tit` as the ISR-mode arg
-  (incompatible with the current "on"/"off" interface). KK2F large production is **deferred**.
+  (`/afs/.../output`), not EOS. The obsolete test submission file has been archived.
+  KK2F large production is **deferred**.
 
 ### 5.8 External HepMC3 — bring your own (`generators/hepmc3/`)
 
@@ -799,11 +807,6 @@ Two images, both built with **build context = repo ROOT** so they bake the share
 to `main` and on image-affecting PRs (PRs **build but don't push**). `:latest` is tagged **only on
 `main`**; every build also gets a commit-SHA tag. Docker Hub needs repo secrets `DOCKERHUB_USERNAME`
 + `DOCKERHUB_TOKEN`; GHCR uses the auto `GITHUB_TOKEN`.
-
-**Smoke test** (`.github/workflows/smoke-test.yml`): on every push to `main` / PR, mounts CVMFS,
-warms autofs, and runs a 100-event Pythia8 generation. **Mandatory** check: `./pythia8_generate 100`
-produces a non-empty `fort.26`. DELSIM (full pipeline) and the delphi-nanoaod ROOT conversion
-(ROOT 6.34.04; PHDST `T.FSEQ1` symlink workaround) are **continue-on-error**.
 
 **Refreshing the AFS `.sif`** (run on **lxplus** — needs apptainer):
 
