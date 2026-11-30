@@ -147,7 +147,7 @@ int main(int argc, char** argv) {
   std::ofstream weights("event-weights.csv"), taus("tau-polarimeters.csv");
   weights << "fadgen_record,hepmc_event,generator_trial,weight\n" << std::setprecision(17);
   taus << "hepmc_event,pdg,me_mode,tau_e,tau_px,tau_py,tau_pz,h_e,h_px,h_py,h_pz\n" << std::setprecision(17);
-  int n = 0, read = 0, decayed = 0, displaced = 0, missingH = 0, zeroH = 0;
+  int n = 0, read = 0, decayed = 0, displaced = 0, missingH = 0, zeroH = 0, massFixed = 0;
   double sumw = 0, sumw2 = 0, sigma = 0, sigmaErr = 0;
   while (n < requested) {
     GenEvent evt(Units::GEV, Units::MM);
@@ -166,6 +166,18 @@ int main(int argc, char** argv) {
     }
     ++n;
     evt.set_event_number(n);
+    // 0b. KKMCee writes the generated mass of its ISR/FSR photons from the four-vector: rounding leaves it slightly
+    // negative (-1e-8..-2e-7 GeV) for ~40 % of them, and a negative mass made hepmc2fadgen drop the photon before DELSIM
+    // (ZtautauLEP artifacts/far-photon-excess-20261130). Write exactly 0; fail on anything else that is negative.
+    for (auto& p : evt.particles()) {
+      if (p->status() != 1 || !(p->generated_mass() < 0.)) continue;
+      if (p->pid() != 22 || p->generated_mass() < -1e-3) {
+        std::cerr << "negative generated mass " << p->generated_mass() << " of final-state pdg " << p->pid() << " in event " << n << '\n';
+        return 9;
+      }
+      p->set_generated_mass(0.);
+      ++massFixed;
+    }
     // 1. tau decay vertices and polarimeters
     for (auto& p : evt.particles()) {
       if (std::abs(p->pid()) != 15 || p->status() != 2 || !p->end_vertex()) continue;
@@ -247,7 +259,7 @@ int main(int argc, char** argv) {
     << ",\"filter\":{\"keep\":\"" << keepArg << "\",\"events_read\":" << read << ",\"kept\":" << n
     << ",\"efficiency\":" << (keep.empty() ? 1. : eff) << ",\"efficiency_error\":" << effErr << "}"
     << ",\"tau_vertices_displaced\":" << displaced << ",\"hadrons_decayed_by_pythia\":" << decayed
-    << ",\"tau_polarimeters_missing\":" << missingH << ",\"tau_polarimeters_zero\":" << zeroH
+    << ",\"photon_masses_set_to_zero\":" << massFixed << ",\"tau_polarimeters_missing\":" << missingH << ",\"tau_polarimeters_zero\":" << zeroH
     << ",\"tau0_mm\":" << tau0 << "}\n";
   std::cerr << "read " << read << " kept " << n << " displaced taus " << displaced << " decayed hadrons " << decayed
             << " missing H " << missingH << " sigma_pb " << sigmaKept << '\n';
