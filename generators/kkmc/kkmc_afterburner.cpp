@@ -147,7 +147,8 @@ int main(int argc, char** argv) {
   std::ofstream weights("event-weights.csv"), taus("tau-polarimeters.csv");
   weights << "fadgen_record,hepmc_event,generator_trial,weight\n" << std::setprecision(17);
   taus << "hepmc_event,pdg,me_mode,tau_e,tau_px,tau_py,tau_pz,h_e,h_px,h_py,h_pz\n" << std::setprecision(17);
-  int n = 0, read = 0, decayed = 0, displaced = 0, missingH = 0, zeroH = 0, massFixed = 0;
+  int n = 0, read = 0, decayed = 0, displaced = 0, missingH = 0, zeroH = 0, massFixed = 0, renormH = 0;
+  double maxHH = 0;
   double sumw = 0, sumw2 = 0, sigma = 0, sigmaErr = 0;
   while (n < requested) {
     GenEvent evt(Units::GEV, Units::MM);
@@ -204,13 +205,17 @@ int main(int argc, char** argv) {
       const double GP = Ge * P.e() - Gx * P.px() - Gy * P.py() - Gz * P.pz();
       // A polarimeter has 0 <= |h| <= 1: |h| = 1 when a single final helicity configuration contributes (pi, rho, a1,
       // leptons without radiation), |h| < 1 for TAUOLA's radiative leptonic decays (photon polarisation summed) and modes
-      // with unobserved spins, h = 0 without spin analysing power (Pythia writes h = 0 for phase-space modes). KKMC
-      // writes the lab vector with 6 decimals (|h|^2 rounding ~1e-5). Fail for |h|^2 > 1 + 1e-3, negative beyond
-      // rounding, or H.P != 0; clip rounding above 1 to |h| = 1.
+      // with unobserved spins, h = 0 without spin analysing power (Pythia writes h = 0 for phase-space modes).
+      // Numerical precision of the lab vector (boost gamma ~ 26): |h|^2 - 1 has a core spread of ~8e-5 and a rare tail to
+      // ~1.5e-3 (pilot 2026-11-30, chunk 1995_93p0 000005: 1.0014 for a tau whose 6-decimal HepMC rounding moves |h|^2
+      // by only 1.5e-5, so the error is KKMCee/TAUOLA's own). The old 1e-3 limit failed ~0.6 % of KKMC chunks on such
+      // tails. A real error (wrong frame or momentum) gives deviations O(1): fail for |h|^2 > 1 + 1e-2, negative beyond
+      // rounding, or H.P != 0; renormalise anything above 1 to |h| = 1 and record the count and the largest |h|^2.
       const bool zero = std::abs(hh) < 1e-6;
-      if (hh > 1.0 + 1e-3 || hh < -1e-3 || std::abs(GP) > 1e-6 * P.e()) {
+      if (hh > 1.0 + 1e-2 || hh < -1e-3 || std::abs(GP) > 1e-6 * P.e()) {
         std::cerr << "polarimeter check failed in event " << n << ": |h|^2 = " << hh << ", H.P = " << GP << '\n'; return 8;
       }
+      if (hh > 1.0) { ++renormH; maxHH = std::max(maxHH, hh); }
       const double norm = hh > 1.0 ? 1.0 / std::sqrt(hh) : 1.0;
       Ge *= norm; Gx *= norm; Gy *= norm; Gz *= norm;
       zeroH += zero;
@@ -260,6 +265,7 @@ int main(int argc, char** argv) {
     << ",\"efficiency\":" << (keep.empty() ? 1. : eff) << ",\"efficiency_error\":" << effErr << "}"
     << ",\"tau_vertices_displaced\":" << displaced << ",\"hadrons_decayed_by_pythia\":" << decayed
     << ",\"photon_masses_set_to_zero\":" << massFixed << ",\"tau_polarimeters_missing\":" << missingH << ",\"tau_polarimeters_zero\":" << zeroH
+    << ",\"tau_polarimeters_renormalised\":" << renormH << ",\"tau_polarimeter_max_norm2\":" << maxHH
     << ",\"tau0_mm\":" << tau0 << "}\n";
   std::cerr << "read " << read << " kept " << n << " displaced taus " << displaced << " decayed hadrons " << decayed
             << " missing H " << missingH << " sigma_pb " << sigmaKept << '\n';
